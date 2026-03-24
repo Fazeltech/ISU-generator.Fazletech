@@ -1,0 +1,1637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>SAP EWM · ISU Mapper</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #0d1117;
+  --bg1:      #161b22;
+  --bg2:      #1e2430;
+  --bg3:      #252d3a;
+  --border:   #30363d;
+  --border2:  #3d4451;
+  --w:        #ffffff;
+  --t1:       #e6edf3;
+  --t2:       #8b949e;
+  --t3:       #484f58;
+
+  --blue:     #58a6ff;
+  --blue-d:   #1f6feb;
+  --blue-bg:  #0d1b2e;
+  --green:    #3fb950;
+  --green-d:  #2ea043;
+  --green-bg: #0d2a1a;
+  --amber:    #d29922;
+  --amber-bg: #2a1e0a;
+  --red:      #f85149;
+  --red-bg:   #2a0d0d;
+  --purple:   #bc8cff;
+  --purple-bg:#1a0d2e;
+  --cyan:     #39d0d8;
+  --cyan-bg:  #0d2326;
+
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'IBM Plex Sans', system-ui, sans-serif;
+
+  --r: 8px;
+  --rsm: 6px;
+  --rxs: 4px;
+  --shadow: 0 1px 3px rgba(0,0,0,.4), 0 1px 2px rgba(0,0,0,.3);
+  --shadow-md: 0 4px 16px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.3);
+  --shadow-lg: 0 12px 40px rgba(0,0,0,.7);
+}
+
+html, body { height: 100%; }
+
+body {
+  font-family: var(--sans);
+  font-size: 13px;
+  background: var(--bg);
+  color: var(--t1);
+  overflow: hidden;
+  height: 100vh;
+}
+
+/* ── LAYOUT ── */
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+/* ── HEADER ── */
+#hdr {
+  display: flex;
+  align-items: center;
+  height: 52px;
+  padding: 0 20px;
+  background: var(--bg1);
+  border-bottom: 1px solid var(--border);
+  gap: 0;
+  flex-shrink: 0;
+  z-index: 100;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 20px;
+  border-right: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.logo-icon {
+  width: 28px; height: 28px;
+  background: linear-gradient(135deg, var(--blue-d), var(--green-d));
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: -.5px;
+}
+
+.logo-text { font-size: 13px; font-weight: 600; color: var(--t1); letter-spacing: -.02em; }
+.logo-text span { color: var(--blue); }
+.logo-sub { font-size: 10px; color: var(--t3); margin-top: 1px; }
+
+/* ── STEP BAR ── */
+#stepbar {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  justify-content: center;
+  padding: 0 24px;
+  gap: 0;
+}
+
+.step-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: var(--rsm);
+  cursor: pointer;
+  transition: background .15s;
+}
+.step-item:hover { background: var(--bg2); }
+
+.step-num {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--mono);
+  background: var(--bg3);
+  color: var(--t3);
+  border: 1.5px solid var(--border2);
+  flex-shrink: 0;
+  transition: all .2s;
+}
+
+.step-label { font-size: 11px; font-weight: 500; color: var(--t3); white-space: nowrap; transition: color .2s; }
+
+.step-item.active .step-num { background: var(--blue-d); color: #fff; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(88,166,255,.2); }
+.step-item.active .step-label { color: var(--blue); font-weight: 600; }
+.step-item.done .step-num { background: var(--green-d); color: #fff; border-color: var(--green); }
+.step-item.done .step-label { color: var(--green); }
+
+.step-conn { flex: 1; height: 1px; background: var(--border); max-width: 60px; min-width: 20px; transition: background .3s; }
+.step-conn.done { background: var(--green-d); }
+
+/* ── HEADER RIGHT ── */
+.hdr-r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.status-pill {
+  font-size: 10px;
+  font-family: var(--mono);
+  color: var(--t3);
+  background: var(--bg2);
+  padding: 3px 8px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.icon-btn {
+  width: 28px; height: 28px;
+  border-radius: var(--rsm);
+  border: 1px solid var(--border);
+  background: var(--bg2);
+  color: var(--t2);
+  cursor: pointer;
+  font-size: 13px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all .15s;
+}
+.icon-btn:hover { background: var(--bg3); color: var(--t1); border-color: var(--border2); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--sans);
+  border: 1px solid var(--border2);
+  border-radius: var(--rsm);
+  background: var(--bg2);
+  color: var(--t1);
+  cursor: pointer;
+  transition: all .15s;
+  white-space: nowrap;
+  letter-spacing: -.01em;
+}
+.btn:hover { background: var(--bg3); }
+.btn:active { transform: translateY(1px); }
+
+.btn-primary {
+  background: var(--blue-d);
+  border-color: var(--blue);
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(31,111,235,.4);
+}
+.btn-primary:hover { background: var(--blue); }
+
+.btn-success {
+  background: var(--green-d);
+  border-color: var(--green);
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(46,160,67,.4);
+}
+.btn-success:hover { background: var(--green); }
+
+.btn-sm { padding: 4px 10px; font-size: 10px; }
+
+/* ── MAIN CONTENT ── */
+#main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border2) transparent;
+}
+
+#main::-webkit-scrollbar { width: 6px; }
+#main::-webkit-scrollbar-track { background: transparent; }
+#main::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+.tab { display: none; }
+.tab.active { display: block; }
+
+/* ── CARDS ── */
+.card {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  overflow: hidden;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+
+.card-header {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg2);
+}
+
+.card-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--t2);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+
+.card-body { padding: 16px; }
+
+/* ── GRID ── */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; }
+
+/* ── KPI ── */
+.kpi-grid { display: grid; gap: 10px; margin-bottom: 10px; }
+.kpi {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 12px 14px;
+}
+.kpi-val { font-size: 24px; font-weight: 700; font-family: var(--mono); line-height: 1; letter-spacing: -.03em; }
+.kpi-label { font-size: 10px; color: var(--t3); font-weight: 500; margin-top: 4px; text-transform: uppercase; letter-spacing: .04em; }
+.kpi-bar { height: 3px; background: var(--bg3); border-radius: 99px; margin-top: 7px; overflow: hidden; }
+.kpi-fill { height: 100%; border-radius: 99px; transition: width .4s ease; }
+
+/* ── DROP ZONE ── */
+.dropzone {
+  border: 2px dashed var(--border2);
+  border-radius: var(--r);
+  padding: 28px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all .2s;
+  background: var(--bg2);
+  position: relative;
+}
+.dropzone:hover, .dropzone.over {
+  border-color: var(--blue);
+  background: var(--blue-bg);
+}
+.dropzone input {
+  position: absolute; inset: 0;
+  opacity: 0; cursor: pointer;
+  width: 100%; height: 100%;
+}
+.dz-icon { font-size: 32px; margin-bottom: 8px; line-height: 1; }
+.dz-title { font-size: 14px; font-weight: 600; color: var(--t1); margin-bottom: 4px; }
+.dz-sub { font-size: 11px; color: var(--t3); }
+.dz-loaded { color: var(--green); font-size: 13px; font-weight: 600; }
+
+/* ── BADGES ── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .01em;
+  border: 1px solid transparent;
+}
+.badge-ok { background: var(--green-bg); color: var(--green); border-color: rgba(63,185,80,.25); }
+.badge-warn { background: var(--amber-bg); color: var(--amber); border-color: rgba(210,153,34,.25); }
+.badge-err { background: var(--red-bg); color: var(--red); border-color: rgba(248,81,73,.25); }
+.badge-info { background: var(--blue-bg); color: var(--blue); border-color: rgba(88,166,255,.25); }
+.badge-mute { background: var(--bg3); color: var(--t3); border-color: var(--border); }
+
+/* ── POSTYPE CHIPS ── */
+.pt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--rxs);
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--mono);
+  border: 1px solid;
+}
+.pt-chip-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+
+.pt1 { background: var(--amber-bg); color: var(--amber); border-color: rgba(210,153,34,.3); }
+.pt2 { background: var(--blue-bg); color: var(--blue); border-color: rgba(88,166,255,.3); }
+.pt3 { background: var(--purple-bg); color: var(--purple); border-color: rgba(188,140,255,.3); }
+.pt4 { background: var(--green-bg); color: var(--green); border-color: rgba(63,185,80,.3); }
+.pt5 { background: var(--cyan-bg); color: var(--cyan); border-color: rgba(57,208,216,.3); }
+.pt6 { background: var(--red-bg); color: var(--red); border-color: rgba(248,81,73,.3); }
+
+/* ── TEMPLATE CARDS ── */
+.tpl-card {
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 16px;
+  cursor: pointer;
+  transition: all .2s;
+  text-align: center;
+  background: var(--bg2);
+  position: relative;
+  overflow: hidden;
+}
+.tpl-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+}
+.tpl-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+
+.tpl-flat::before { background: var(--blue); }
+.tpl-flat:hover { border-color: var(--blue); background: var(--blue-bg); }
+
+.tpl-nested::before { background: var(--green); }
+.tpl-nested:hover { border-color: var(--green); background: var(--green-bg); }
+
+.tpl-deep::before { background: var(--purple); }
+.tpl-deep:hover { border-color: var(--purple); background: var(--purple-bg); }
+
+.tpl-icon { font-size: 28px; margin-bottom: 10px; }
+.tpl-name { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.tpl-desc { font-size: 11px; color: var(--t3); line-height: 1.5; margin-bottom: 10px; }
+
+/* ── TABLES ── */
+.tbl-wrap { overflow-x: auto; max-height: 520px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border2) transparent; }
+.tbl-wrap::-webkit-scrollbar { width: 6px; height: 6px; }
+.tbl-wrap::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 11px; }
+
+thead th {
+  position: sticky; top: 0; z-index: 3;
+  padding: 6px 10px;
+  border: 1px solid rgba(255,255,255,.06);
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  white-space: nowrap;
+  background: var(--bg2);
+}
+
+thead tr:nth-child(2) th { top: 24px; }
+
+tbody td {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid rgba(255,255,255,.03);
+  font-family: var(--mono);
+  font-size: 10px;
+  white-space: nowrap;
+  color: var(--t2);
+}
+tbody tr:hover td { background: rgba(255,255,255,.02); }
+
+/* Preview table row colours */
+.prev-tbl tr.pt-row-1 td { background: rgba(210,153,34,.05); }
+.prev-tbl tr.pt-row-1 td:first-child { border-left: 3px solid var(--amber); }
+.prev-tbl tr.pt-row-2 td { background: rgba(88,166,255,.05); }
+.prev-tbl tr.pt-row-2 td:first-child { border-left: 3px solid var(--blue); }
+.prev-tbl tr.pt-row-4 td { background: rgba(63,185,80,.05); }
+.prev-tbl tr.pt-row-4 td:first-child { border-left: 3px solid var(--green); }
+.prev-tbl tr.pt-row-6 td { background: rgba(248,81,73,.05); }
+.prev-tbl tr.pt-row-6 td:first-child { border-left: 3px solid var(--red); }
+.prev-tbl tr.grp-sep td { border-top: 2px solid rgba(88,166,255,.3); }
+
+/* ── NOTIFY BARS ── */
+.notify {
+  padding: 10px 14px;
+  border-radius: var(--rsm);
+  font-size: 12px;
+  margin-bottom: 12px;
+  border: 1px solid;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.6;
+}
+.n-info { background: var(--blue-bg); border-color: rgba(88,166,255,.25); color: var(--blue); }
+.n-success { background: var(--green-bg); border-color: rgba(63,185,80,.25); color: var(--green); }
+.n-warn { background: var(--amber-bg); border-color: rgba(210,153,34,.25); color: var(--amber); }
+
+/* ── ONBOARDING / QUICKSTART ── */
+.quickstart {
+  background: linear-gradient(135deg, var(--blue-bg) 0%, var(--green-bg) 100%);
+  border: 1px solid rgba(88,166,255,.2);
+  border-radius: var(--r);
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+.qs-title { font-size: 15px; font-weight: 700; color: var(--t1); margin-bottom: 3px; letter-spacing: -.02em; }
+.qs-sub { font-size: 12px; color: var(--t2); margin-bottom: 14px; line-height: 1.5; }
+.qs-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.qs-step {
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: var(--rsm);
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.qs-num {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--blue-d);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--mono);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.qs-step-title { font-size: 11px; font-weight: 600; color: var(--t1); margin-bottom: 2px; }
+.qs-step-desc { font-size: 10px; color: var(--t3); line-height: 1.5; }
+
+/* ── FLOW DIAGRAM ── */
+.flow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 2px 0;
+}
+.flow-box {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--rsm);
+  padding: 7px 12px;
+  text-align: center;
+}
+.flow-label { font-size: 9px; color: var(--t3); text-transform: uppercase; letter-spacing: .05em; }
+.flow-val { font-size: 11px; font-weight: 700; font-family: var(--mono); margin-top: 2px; color: var(--t1); }
+.flow-box.blue { border-color: rgba(88,166,255,.3); background: var(--blue-bg); }
+.flow-box.blue .flow-val { color: var(--blue); }
+.flow-box.green { border-color: rgba(63,185,80,.3); background: var(--green-bg); }
+.flow-box.green .flow-val { color: var(--green); }
+.flow-arrow { color: var(--t3); font-size: 14px; }
+
+/* ── EXPORT BOXES ── */
+.export-box {
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 20px;
+  background: var(--bg2);
+  cursor: pointer;
+  transition: all .2s;
+  text-align: center;
+}
+.export-box:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.export-box.green:hover { border-color: var(--green); background: var(--green-bg); }
+.export-box.blue:hover { border-color: var(--blue); background: var(--blue-bg); }
+
+/* ── PREFLIGHT ── */
+.pf-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.pf-row:last-child { border-bottom: none; }
+.pf-dot {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+.pf-ok { background: var(--green-bg); color: var(--green); }
+.pf-fail { background: var(--red-bg); color: var(--red); }
+
+/* ── TOAST ── */
+#toasts {
+  position: fixed;
+  bottom: 20px; right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 9999;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--rsm);
+  padding: 10px 14px;
+  box-shadow: var(--shadow-lg);
+  font-size: 12px;
+  min-width: 250px;
+  max-width: 360px;
+  animation: toastIn .2s ease;
+}
+@keyframes toastIn { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: none; } }
+
+.toast-icon {
+  width: 22px; height: 22px;
+  border-radius: var(--rsm);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.t-ok .toast-icon { background: var(--green-bg); color: var(--green); }
+.t-err .toast-icon { background: var(--red-bg); color: var(--red); }
+.t-info .toast-icon { background: var(--blue-bg); color: var(--blue); }
+.t-warn .toast-icon { background: var(--amber-bg); color: var(--amber); }
+
+/* ── PROGRESS OVERLAY ── */
+#progress {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.7);
+  z-index: 9998;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+}
+
+.progress-card {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 28px 36px;
+  min-width: 320px;
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+.progress-label { font-size: 13px; font-weight: 600; color: var(--t1); margin-bottom: 14px; }
+.progress-bar-track { background: var(--bg3); border-radius: 99px; height: 6px; overflow: hidden; }
+.progress-bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--blue-d), var(--green)); transition: width .3s; }
+.progress-pct { font-size: 11px; color: var(--t3); margin-top: 8px; font-family: var(--mono); }
+
+/* ── MODAL ── */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.6);
+  z-index: 9999;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+  backdrop-filter: blur(4px);
+}
+.modal {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  box-shadow: var(--shadow-lg);
+  max-width: 540px;
+  width: 100%;
+  overflow: hidden;
+}
+.modal-head {
+  background: var(--red-bg);
+  padding: 14px 18px;
+  display: flex; align-items: center; gap: 10px;
+  border-bottom: 1px solid rgba(248,81,73,.2);
+}
+.modal-body { padding: 16px 18px; }
+.modal-foot { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; }
+
+/* ── MISC ── */
+code {
+  font-family: var(--mono);
+  font-size: 11px;
+  background: var(--bg3);
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--blue);
+}
+
+.filter-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.section-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--t3);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  margin-bottom: 10px;
+}
+
+/* ── SCROLLBAR STYLES FOR ALL ── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border2) transparent;
+}
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+<!-- ════════ HEADER ════════ -->
+<div id="hdr">
+  <div class="logo">
+    <div class="logo-icon">EWM</div>
+    <div>
+      <div class="logo-text">SAP EWM · <span>ISU</span> Mapper</div>
+      <div class="logo-sub">Dynamic POSTYPE Transformation Engine</div>
+    </div>
+  </div>
+
+  <div id="stepbar">
+    <div class="step-item active" id="si-1" onclick="switchTab('overview')">
+      <div class="step-num" id="sn-1">1</div>
+      <span class="step-label">Overview</span>
+    </div>
+    <div class="step-conn" id="sc-1"></div>
+    <div class="step-item" id="si-2" onclick="switchTab('data')">
+      <div class="step-num" id="sn-2">2</div>
+      <span class="step-label">Source Data</span>
+    </div>
+    <div class="step-conn" id="sc-2"></div>
+    <div class="step-item" id="si-3" onclick="switchTab('preview')">
+      <div class="step-num" id="sn-3">3</div>
+      <span class="step-label">Preview</span>
+    </div>
+    <div class="step-conn" id="sc-3"></div>
+    <div class="step-item" id="si-4" onclick="switchTab('export')">
+      <div class="step-num" id="sn-4">4</div>
+      <span class="step-label">Export</span>
+    </div>
+  </div>
+
+  <div class="hdr-r">
+    <div class="status-pill" id="hdr-status">No data loaded</div>
+    <button class="icon-btn" onclick="clearAll()" title="Clear all data">🗑</button>
+    <button class="btn btn-success" onclick="doExport()">⬇ Download CSV</button>
+  </div>
+</div>
+
+<!-- ════════ MAIN ════════ -->
+<div id="main">
+
+  <!-- ── TAB 1: OVERVIEW ── -->
+  <div id="tab-overview" class="tab active">
+
+    <div class="quickstart">
+      <div class="qs-title">SAP EWM · ISU Mapper</div>
+      <div class="qs-sub">Upload your source file (.xlsx or .csv) and the engine auto-derives POSTYPE, HU hierarchy, and generates the full 64-column SAP ISU Template structure.</div>
+      <div class="qs-steps">
+        <div class="qs-step">
+          <div class="qs-num">1</div>
+          <div>
+            <div class="qs-step-title">Upload Source</div>
+            <div class="qs-step-desc">Drop .xlsx or .csv — columns auto-mapped by name</div>
+          </div>
+        </div>
+        <div class="qs-step">
+          <div class="qs-num">2</div>
+          <div>
+            <div class="qs-step-title">Auto POSTYPE</div>
+            <div class="qs-step-desc">Engine detects PT1/PT2/PT4/PT6 from HU hierarchy</div>
+          </div>
+        </div>
+        <div class="qs-step">
+          <div class="qs-num">3</div>
+          <div>
+            <div class="qs-step-title">Preview Output</div>
+            <div class="qs-step-desc">Colour-coded rows by POSTYPE — verify before download</div>
+          </div>
+        </div>
+        <div class="qs-step">
+          <div class="qs-num">4</div>
+          <div>
+            <div class="qs-step-title">Download CSV</div>
+            <div class="qs-step-desc">SAP-ready 64-column ISU 1.16 for /SCWM/ISLST upload</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <!-- Upload -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Upload Source File</span>
+            <span id="ov-file-badge" style="font-size:10px;color:var(--t3)"></span>
+          </div>
+          <div class="card-body">
+            <div class="dropzone" id="dz-main"
+              ondragover="dzOver(event,'dz-main')"
+              ondragleave="dzLeave('dz-main')"
+              ondrop="dzDrop(event,'dz-main')"
+              onclick="document.getElementById('fi-main').click()">
+              <input type="file" id="fi-main" accept=".csv,.tsv,.xlsx,.xls" style="display:none" onchange="handleFile(this.files[0])">
+              <div class="dz-icon" id="dz-icon">📂</div>
+              <div class="dz-title" id="dz-title">Drop .xlsx or .csv here</div>
+              <div class="dz-sub" id="dz-sub">or click to browse — columns matched automatically</div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:7px;align-items:center;flex-wrap:wrap">
+              <button class="btn btn-primary btn-sm" onclick="loadPreloaded()">▶ Load Sample Data</button>
+              <button class="btn btn-sm" onclick="switchTab('preview')">→ Preview Output</button>
+              <span style="font-size:10px;color:var(--t3)" id="ov-row-info"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Templates -->
+        <div class="card">
+          <div class="card-header"><span class="card-title">Download Source Templates</span></div>
+          <div class="card-body">
+            <div class="grid-3">
+              <div class="tpl-card tpl-flat" onclick="downloadTemplate('flat')">
+                <div class="tpl-icon">📄</div>
+                <div class="tpl-name" style="color:var(--blue)">Flat</div>
+                <div class="tpl-desc">Single HU → Material. PARHUIDENT auto-derived.</div>
+                <span class="badge badge-info">PT1 + PT4 + PT6</span>
+              </div>
+              <div class="tpl-card tpl-nested" onclick="downloadTemplate('nested')">
+                <div class="tpl-icon">📋</div>
+                <div class="tpl-name" style="color:var(--green)">Nested</div>
+                <div class="tpl-desc">PAL → Inner HU → Material. Hierarchy auto-derived.</div>
+                <span class="badge badge-ok">PT1 + PT2 + PT4 + PT6</span>
+              </div>
+              <div class="tpl-card tpl-deep" onclick="downloadTemplate('deep')">
+                <div class="tpl-icon">📑</div>
+                <div class="tpl-name" style="color:var(--purple)">Deep</div>
+                <div class="tpl-desc">PAL → CASE → CARTON → BOX chain auto-detected.</div>
+                <span class="badge" style="background:var(--purple-bg);color:var(--purple);border-color:rgba(188,140,255,.25)">PT1 + PT2×N + PT4 + PT6</span>
+              </div>
+            </div>
+            <div style="font-size:10px;color:var(--t3);margin-top:12px;line-height:1.8">
+              <strong style="color:var(--green)">PARHUIDENT &amp; TOPHUIDENT auto-derived</strong> — leave blank; the engine fills them from HUIDENT sequence order.
+              &nbsp;<code>HUIDENT=TOPHUIDENT</code> → PT1 row.
+              &nbsp;<code>MATNR</code> present → PT4.
+              &nbsp;<code>SERNR</code> present → PT6 (pipe-separate multiple: <code>SN01|SN02</code>).
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <!-- Stats -->
+        <div class="card">
+          <div class="card-header"><span class="card-title">Transformation Summary</span></div>
+          <div class="card-body" style="padding:12px">
+            <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:10px">
+              <div class="kpi">
+                <div class="kpi-val" id="kv-grp" style="color:var(--blue)">0</div>
+                <div class="kpi-label">HU Groups</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-val" id="kv-src">0</div>
+                <div class="kpi-label">Source Rows</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-val" id="kv-out" style="color:var(--green)">0</div>
+                <div class="kpi-label">Output Rows</div>
+              </div>
+            </div>
+
+            <div class="kpi-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:10px">
+              <div class="kpi">
+                <div style="display:flex;align-items:baseline;gap:5px">
+                  <div class="kpi-val" id="kv-pt1" style="font-size:18px;color:var(--amber)">0</div>
+                  <span class="pt-chip pt1" style="font-size:9px">PT1</span>
+                </div>
+                <div class="kpi-label">Top HU</div>
+                <div class="kpi-bar"><div class="kpi-fill" id="pg-pt1" style="background:var(--amber);width:0%"></div></div>
+              </div>
+              <div class="kpi">
+                <div style="display:flex;align-items:baseline;gap:5px">
+                  <div class="kpi-val" id="kv-pt2" style="font-size:18px;color:var(--blue)">0</div>
+                  <span class="pt-chip pt2" style="font-size:9px">PT2</span>
+                </div>
+                <div class="kpi-label">Inner HU</div>
+                <div class="kpi-bar"><div class="kpi-fill" id="pg-pt2" style="background:var(--blue);width:0%"></div></div>
+              </div>
+            </div>
+
+            <div class="kpi-grid" style="grid-template-columns:repeat(2,1fr)">
+              <div class="kpi">
+                <div style="display:flex;align-items:baseline;gap:5px">
+                  <div class="kpi-val" id="kv-pt4" style="font-size:18px;color:var(--green)">0</div>
+                  <span class="pt-chip pt4" style="font-size:9px">PT4</span>
+                </div>
+                <div class="kpi-label">Material</div>
+                <div class="kpi-bar"><div class="kpi-fill" id="pg-pt4" style="background:var(--green);width:0%"></div></div>
+              </div>
+              <div class="kpi">
+                <div style="display:flex;align-items:baseline;gap:5px">
+                  <div class="kpi-val" id="kv-pt6" style="font-size:18px;color:var(--red)">0</div>
+                  <span class="pt-chip pt6" style="font-size:9px">PT6</span>
+                </div>
+                <div class="kpi-label">Serial</div>
+                <div class="kpi-bar"><div class="kpi-fill" id="pg-pt6" style="background:var(--red);width:0%"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Flow -->
+        <div class="card">
+          <div class="card-header"><span class="card-title">Transformation Flow</span></div>
+          <div class="card-body">
+            <div class="flow">
+              <div class="flow-box blue">
+                <div class="flow-label">Source</div>
+                <div class="flow-val">XLSX/CSV</div>
+              </div>
+              <span class="flow-arrow">→</span>
+              <div class="flow-box">
+                <div class="flow-label">Group by</div>
+                <div class="flow-val">TOPHUIDENT</div>
+              </div>
+              <span class="flow-arrow">→</span>
+              <div class="flow-box">
+                <div class="flow-label">Detect</div>
+                <div class="flow-val">POSTYPE</div>
+              </div>
+              <span class="flow-arrow">→</span>
+              <div class="flow-box">
+                <div class="flow-label">3-Pass Map</div>
+                <div class="flow-val">Dynamic</div>
+              </div>
+              <span class="flow-arrow">→</span>
+              <div class="flow-box green">
+                <div class="flow-label">ISU 1.16</div>
+                <div class="flow-val">64 cols</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- POSTYPE legend -->
+        <div class="card">
+          <div class="card-header"><span class="card-title">POSTYPE Reference</span></div>
+          <div class="card-body" style="padding:10px 14px">
+            <div style="display:flex;flex-direction:column;gap:6px">
+              ${[
+                [1,'PT1','Highest-Level HU','amber'],
+                [2,'PT2','Inner HU (child handling unit)','blue'],
+                [4,'PT4','Material position','green'],
+                [6,'PT6','Serial / UII number','red'],
+              ].map(([n,s,l,c]) => `
+                <div style="display:flex;align-items:center;gap:10px">
+                  <span class="pt-chip pt${n}" style="min-width:34px;justify-content:center">${s}</span>
+                  <span style="font-size:11px;color:var(--t2)">${l}</span>
+                </div>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TAB 2: SOURCE DATA ── -->
+  <div id="tab-data" class="tab">
+    <div class="filter-bar">
+      <span style="font-size:12px;font-weight:600;color:var(--t1)" id="data-info">Load a file to see source data</span>
+      <div style="flex:1"></div>
+      <div style="border:1px solid var(--border);border-radius:var(--rsm);padding:4px 12px;cursor:pointer;font-size:11px;font-weight:600;background:var(--bg2)"
+        onclick="document.getElementById('fi-replace').click()">
+        <input type="file" id="fi-replace" accept=".csv,.tsv,.xlsx,.xls" style="display:none" onchange="handleFile(this.files[0])">
+        ↑ Replace File
+      </div>
+      <button class="btn btn-sm" onclick="downloadTemplate('nested')">↓ Template</button>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden" id="data-card">
+      <div style="padding:48px;text-align:center;color:var(--t3)">
+        <div style="font-size:32px;margin-bottom:10px;opacity:.3">📊</div>
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px">No source data loaded</div>
+        <div style="font-size:11px">Upload a file or <a href="#" onclick="loadPreloaded();return false" style="color:var(--blue)">load the sample data</a></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TAB 3: PREVIEW ── -->
+  <div id="tab-preview" class="tab">
+    <div class="filter-bar" id="prev-filter-bar">
+      <span style="font-size:12px;font-weight:600;color:var(--t1)" id="prev-info">No output generated</span>
+      <div style="flex:1"></div>
+      <button class="btn btn-success btn-sm" onclick="doExport()">↓ Download ISU CSV</button>
+    </div>
+    <div id="prev-legend" style="display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px 14px;background:var(--bg1);border:1px solid var(--border);border-radius:var(--rsm);margin-bottom:10px"></div>
+    <div class="card" style="padding:0;overflow:hidden" id="prev-card">
+      <div style="padding:48px;text-align:center;color:var(--t3)">
+        <div style="font-size:32px;margin-bottom:10px;opacity:.3">👁</div>
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px">No output to preview</div>
+        <div style="font-size:11px">Upload a source file or <a href="#" onclick="loadPreloaded();return false" style="color:var(--blue)">load sample data</a></div>
+      </div>
+    </div>
+    <div id="prev-pagination" style="margin-top:8px;display:none"></div>
+    <div style="margin-top:8px;font-size:10px;color:var(--t3)">Bold left border = POSTYPE group boundary · Empty cells are blank in the downloaded CSV</div>
+  </div>
+
+  <!-- ── TAB 4: EXPORT ── -->
+  <div id="tab-export" class="tab" id="tab-export"></div>
+
+</div>
+</div>
+
+<!-- ── TOASTS ── -->
+<div id="toasts"></div>
+
+<!-- ── PROGRESS ── -->
+<div id="progress">
+  <div class="progress-card">
+    <div class="progress-label" id="progress-label">Processing…</div>
+    <div class="progress-bar-track">
+      <div class="progress-bar-fill" id="progress-bar" style="width:0%"></div>
+    </div>
+    <div class="progress-pct" id="progress-pct">0%</div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   ISU OUTPUT COLUMNS — 64 columns of Template 1.16
+═══════════════════════════════════════════════════════════════ */
+const ISU_COLS = [
+  'POSTYPE','MATNR','OWNER','OWNER_ROLE','BATCH','CAT',
+  'STOCK_DOCCAT','STOCK_DOCNO','STOCK_ITMNO','STOCK_USAGE',
+  'ENTITELED','ENTITLED_ROLE','COO','QUAN','UNIT',
+  'HUTYP','LGPLA','GR_DATE','GR_TIME','VFDAT',
+  'PMAT','EXTNO','HUIDENT','PARHUIDENT','TOPHUIDENT',
+  'ROW','REFROW',
+  'G_WEIGHT','N_WEIGHT','UNIT_GW','T_WEIGHT','UNIT_TW',
+  'G_VOLUME','N_VOLUME','UNIT_GV','T_VOLUME','UNIT_TV',
+  'G_CAPA','N_CAPA','T_CAPA',
+  'LENGTH','WIDTH','HEIGHT','UNIT_LWH',
+  'MAX_WEIGHT','TOLW','TARE_VAR','MAX_VOLUME','TOLV',
+  'CLOSED_PACKAGE','MAX_CAPA','MAX_LENGTH','MAX_WIDTH','MAX_HEIGHT','UNIT_MAX_LWH',
+  'SERNR','CWQUAN','CWUNIT','CWEXACT','LOGPOS','UII',
+  'AMOUNT_LC','DUMMY_ISU','ZEUGN'
+];
+
+const UNIQUE_ISU_MAP = (() => {
+  const count = {};
+  ISU_COLS.forEach(h => { count[h] = (count[h]||0)+1; });
+  const map = {};
+  ISU_COLS.forEach((h, i) => { if (count[h] === 1) map[h] = i; });
+  return map;
+})();
+
+const HU_COLS_IDX    = new Set(['HUTYP','LGPLA','GR_DATE','PMAT','EXTNO','HUIDENT','PARHUIDENT','TOPHUIDENT','LOGPOS','ROW'].map(k=>UNIQUE_ISU_MAP[k]).filter(v=>v!==undefined));
+const MAT_COLS_IDX   = new Set(['MATNR','OWNER','OWNER_ROLE','BATCH','CAT','QUAN','UNIT','COO','VFDAT','STOCK_DOCCAT','STOCK_DOCNO','STOCK_ITMNO','STOCK_USAGE','ENTITELED','ENTITLED_ROLE','LGPLA','GR_DATE','GR_TIME','HUIDENT','PARHUIDENT','TOPHUIDENT','ROW','G_WEIGHT','N_WEIGHT','UNIT_GW','T_WEIGHT','UNIT_TW','G_VOLUME','N_VOLUME','UNIT_GV','T_VOLUME','UNIT_TV','G_CAPA','N_CAPA','T_CAPA','LENGTH','WIDTH','HEIGHT','UNIT_LWH','MAX_WEIGHT','TOLW','TARE_VAR','MAX_VOLUME','TOLV','CLOSED_PACKAGE','MAX_CAPA','MAX_LENGTH','MAX_WIDTH','MAX_HEIGHT','UNIT_MAX_LWH','AMOUNT_LC','DUMMY_ISU','ZEUGN'].map(k=>UNIQUE_ISU_MAP[k]).filter(v=>v!==undefined));
+const SER_COLS_IDX   = new Set(['SERNR','UII','LGPLA','GR_DATE','ROW','REFROW','N_WEIGHT','T_WEIGHT','UNIT_GW','UNIT_TW','LOGPOS'].map(k=>UNIQUE_ISU_MAP[k]).filter(v=>v!==undefined));
+
+const PT_ALLOWED = {
+  1: HU_COLS_IDX,
+  2: HU_COLS_IDX,
+  3: HU_COLS_IDX,
+  4: MAT_COLS_IDX,
+  5: MAT_COLS_IDX,
+  6: SER_COLS_IDX,
+};
+
+const PT = {
+  1:{label:'Highest-Level HU',short:'PT1',color:'var(--amber)',bg:'rgba(210,153,34,.08)',cls:'pt1'},
+  2:{label:'Inner HU',        short:'PT2',color:'var(--blue)',  bg:'rgba(88,166,255,.08)',cls:'pt2'},
+  3:{label:'Aux. Pkg. Mat.', short:'PT3',color:'var(--purple)',bg:'rgba(188,140,255,.08)',cls:'pt3'},
+  4:{label:'Material',        short:'PT4',color:'var(--green)', bg:'rgba(63,185,80,.08)', cls:'pt4'},
+  5:{label:'Add. UoM',        short:'PT5',color:'var(--cyan)',  bg:'rgba(57,208,216,.08)',cls:'pt5'},
+  6:{label:'Serial Number',   short:'PT6',color:'var(--red)',   bg:'rgba(248,81,73,.08)', cls:'pt6'},
+};
+
+// State
+let sourceData    = [];
+let sourceHeaders = [];
+let topGroups     = {};
+let _cachedOut    = null;
+let _srcHeaderMap = [];
+let dataPage      = 0;
+let prevPage      = 0;
+const PAGE = 100;
+const PREV_PAGE = 200;
+
+const _autoValuesSeen = new Set();
+const _huidentSeen    = new Set();
+const _rndPool        = new Uint8Array(4096);
+let   _rndPos         = 4096;
+
+const PRELOADED = `LGPLA,PMAT,EXTNO,HUIDENT,PARHUIDENT,TOPHUIDENT,MATNR,BATCH,QUAN,UNIT,CAT,GR_DATE,GR_TIME,VFDAT,SERNR,UII,OWNER,OWNER_ROLE,ENTITELED,ENTITLED_ROLE,PMAT2,HUIDENT2,PMAT3,HUIDENT3,PMAT4,HUIDENT4,NO_OF_CASES,NO_OF_PALLETS
+01-005-4,ZPALLET,X,567,,,123,B899-0,1,CAR,F2,20260901,190100,20290101,AYITJKK0001,,DU00,BP,DU00,BP,,,
+01-005-4,CASE,X,123,,,,,,,,,,,,,,,,,,,,
+01-005-4,CARTON,X,12567,,,,,,,,,,,,,,,,,,,,
+01-005-4,BOX,X,121,,,,,,,,,,,,,,,,,,,,`;
+
+/* ── random helper ── */
+function _rndByte() {
+  if (_rndPos >= _rndPool.length) { crypto.getRandomValues(_rndPool); _rndPos = 0; }
+  return _rndPool[_rndPos++];
+}
+function genAutoValue() {
+  const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ', AN=A+'0123456789';
+  let c; let t=0;
+  do { let s=A[_rndByte()%26]+A[_rndByte()%26]; for(let i=2;i<12;i++) s+=AN[_rndByte()%36]; c=s; } while(_autoValuesSeen.has(c)&&++t<1000);
+  _autoValuesSeen.add(c); return c;
+}
+function resolveAutoValue(v) { const u=v.trim().toUpperCase(); return(u==='AUTO'||u.replace(/0/g,'O')==='AUTO')?genAutoValue():v; }
+
+function genHUAuto() { let c;let t=0; do{let s=String((_rndByte()%9)+1);for(let i=1;i<20;i++)s+=String(_rndByte()%10);c=s;}while(_huidentSeen.has(c)&&++t<1000);_huidentSeen.add(c);return c; }
+function genHUSSCC() { let c;let t=0; do{let b17='';for(let i=0;i<17;i++)b17+=String(_rndByte()%10);let tot=0;for(let i=0;i<17;i++)tot+=parseInt(b17[i])*((16-i)%2===0?3:1);c=b17+String((10-tot%10)%10);}while(_huidentSeen.has(c)&&++t<1000);_huidentSeen.add(c);return c; }
+function genHUJT00() { let c;let t=0; do{let p=String((_rndByte()%9)+1);for(let i=1;i<8;i++)p+=String(_rndByte()%10);let q='';for(let i=0;i<6;i++)q+=String(_rndByte()%10);c=p+'21'+q;}while(_huidentSeen.has(c)&&++t<1000);_huidentSeen.add(c);return c; }
+function resolveHUIDENT(v) { const u=v.trim().toUpperCase(),n=u.replace(/0/g,'O'); if(u==='AUTO'||n==='AUTO')return genHUAuto(); if(u==='SSCC'||n==='SSCC')return genHUSSCC(); if(u==='JT00')return genHUJT00(); return v; }
+
+/* ── sub-HU expansion ── */
+function expandSubHUs(rows) {
+  const exp=[];
+  const CK=['NO_OF_PALLETS','NO_OF_CASES','NO_OF_CARTONS','NO_OF_BOXES'];
+  function gc(row,k){const v=sv(row,k);if(!v)return 1;const n=parseInt(v,10);return(!isNaN(n)&&n>0)?n:1;}
+  rows.forEach(row=>{
+    const lvls=[];
+    for(let i=0;i<=3;i++){
+      const pk=i===0?'PMAT':'PMAT'+(i+1),hk=i===0?'HUIDENT':'HUIDENT'+(i+1);
+      const pm=sv(row,pk);if(!pm)break;
+      lvls.push({pmat:pm,huident:sv(row,hk)||'AUTO',count:gc(row,CK[i])});
+    }
+    if(!lvls.length){exp.push(row);return;}
+    const nP=lvls[0].count;
+    if(nP>1)exp.push(Object.assign({},row,{_displayOnly:true}));
+    function el(d){
+      if(d>=lvls.length)return;
+      const l=lvls[d],ct=d===0?nP:l.count;
+      for(let i=0;i<ct;i++){
+        if(d===0)exp.push(Object.assign({},row,{PARHUIDENT:'',TOPHUIDENT:'',_synthetic:true}));
+        else exp.push({LGPLA:sv(row,'LGPLA'),PMAT:l.pmat,EXTNO:sv(row,'EXTNO'),HUIDENT:l.huident,MATNR:'',PARHUIDENT:'',TOPHUIDENT:'',_synthetic:true});
+        el(d+1);
+      }
+    }
+    el(0);
+  });
+  return exp;
+}
+
+/* ── file handling ── */
+function handleFile(file) {
+  if(!file)return;
+  const ext=file.name.split('.').pop().toLowerCase();
+  if(ext==='xlsx'||ext==='xls'){
+    const r=new FileReader();
+    r.onload=ev=>{try{const wb=XLSX.read(ev.target.result,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];ingestCSV(XLSX.utils.sheet_to_csv(ws),file.name);}catch(e){showToast('Failed to read Excel: '+e.message,'err');}};
+    r.readAsArrayBuffer(file);
+  }else{const r=new FileReader();r.onload=ev=>ingestCSV(ev.target.result,file.name);r.readAsText(file);}
+}
+
+function ingestCSV(text, name) {
+  const rows=parseCSV(text);
+  if(!rows.length){showToast('No data rows found','err');return;}
+  _srcHeaderMap=sourceHeaders.map(sk=>{let di=UNIQUE_ISU_MAP[sk];if(di===undefined)di=UNIQUE_ISU_MAP[sk.replace(/\[\d+\]$/,'')];return di!==undefined?[sk,di]:null;}).filter(Boolean);
+  _autoValuesSeen.clear();_huidentSeen.clear();_rndPos=4096;
+  showProgress('Expanding rows…',15);
+  setTimeout(()=>{
+    const exp=expandSubHUs(rows);
+    showProgress('Resolving HU identifiers…',20);
+    const der=exp.map(r=>Object.assign({},r));
+    const CHUNK=200;let di=0;
+    let cTop='',cPrev='',cTopPMAT='',cChildPMAT='';
+    const seenPMAT=new Set(),parByPMAT={};
+    function deriveChunk(){
+      const end=Math.min(di+CHUNK,der.length);
+      for(;di<end;di++){
+        const row=der[di];
+        if(row.HUIDENT)row.HUIDENT=resolveHUIDENT(String(row.HUIDENT));
+        const hui=sv(row,'HUIDENT');if(!hui)continue;
+        const hasPar=!!sv(row,'PARHUIDENT'),hasTop=!!sv(row,'TOPHUIDENT');
+        if(hasPar&&hasTop){cTop=sv(row,'TOPHUIDENT');cPrev=hui;cTopPMAT=sv(row,'PMAT');cChildPMAT='';seenPMAT.clear();seenPMAT.add(sv(row,'PMAT'));Object.keys(parByPMAT).forEach(k=>delete parByPMAT[k]);continue;}
+        const pmat=sv(row,'PMAT'),mat=sv(row,'MATNR');
+        const np_=!!(cTopPMAT&&pmat===cTopPMAT&&mat),nt=!cPrev||np_,isSub=!!(cChildPMAT&&pmat===cChildPMAT&&seenPMAT.has(pmat));
+        if(nt){cTop=hui;cPrev=hui;cTopPMAT=pmat;cChildPMAT='';row.PARHUIDENT=hui;row.TOPHUIDENT=hui;seenPMAT.clear();seenPMAT.add(pmat);Object.keys(parByPMAT).forEach(k=>delete parByPMAT[k]);}
+        else if(isSub){row.PARHUIDENT=cTop;row.TOPHUIDENT=cTop;cPrev=hui;seenPMAT.clear();seenPMAT.add(pmat);Object.keys(parByPMAT).forEach(k=>delete parByPMAT[k]);parByPMAT[pmat]=cTop;}
+        else if(parByPMAT[pmat]!==undefined){row.PARHUIDENT=parByPMAT[pmat];row.TOPHUIDENT=cTop;cPrev=hui;}
+        else{row.PARHUIDENT=cPrev;row.TOPHUIDENT=cTop;parByPMAT[pmat]=cPrev;cPrev=hui;seenPMAT.add(pmat);if(!cChildPMAT)cChildPMAT=pmat;}
+        if(!sourceHeaders.includes('PARHUIDENT'))sourceHeaders.push('PARHUIDENT');
+        if(!sourceHeaders.includes('TOPHUIDENT'))sourceHeaders.push('TOPHUIDENT');
+      }
+      if(di<der.length){showProgress('Resolving HUIDENTs… ('+di.toLocaleString()+' / '+der.length.toLocaleString()+')',Math.round(20+(di/der.length)*40));setTimeout(deriveChunk,0);return;}
+      showProgress('Grouping…',62);
+      setTimeout(()=>{
+        sourceData=der;topGroups=groupByTop(sourceData);_cachedOut=null;
+        _srcHeaderMap=sourceHeaders.map(sk=>{let idx=UNIQUE_ISU_MAP[sk];if(idx===undefined)idx=UNIQUE_ISU_MAP[sk.replace(/\[\d+\]$/,'')];return idx!==undefined?[sk,idx]:null;}).filter(Boolean);
+        const real=sourceData.filter(r=>!r._synthetic||r._displayOnly).length;
+        const synth=sourceData.length-real;
+        document.getElementById('dz-icon').textContent='✅';
+        document.getElementById('dz-title').textContent=real+' rows loaded — '+name;
+        document.getElementById('dz-sub').textContent=(synth>0?synth+' rows auto-expanded · ':'')+sourceHeaders.length+' columns';
+        document.getElementById('ov-file-badge').textContent=real+' rows · '+sourceHeaders.length+' cols';
+        showProgress('Building ISU output…',70);
+        buildOutputAsync(()=>{
+          showProgress('Done',100);
+          setTimeout(()=>{
+            hideProgress();
+            renderOverviewStats();
+            document.getElementById('ov-row-info').textContent='→ '+(_cachedOut?_cachedOut.length.toLocaleString():'0')+' ISU output rows';
+            showToast('✓ '+(_cachedOut?_cachedOut.length.toLocaleString():'0')+' ISU rows ready','ok');
+            markStep(2,'done');markStep(3,_cachedOut&&_cachedOut.length>0?'done':'');
+          },80);
+        });
+      },0);
+    }
+    setTimeout(deriveChunk,0);
+  },0);
+}
+
+function loadPreloaded(){ingestCSV(PRELOADED,'Sample_Data.csv');switchTab('overview');}
+function clearAll(){
+  sourceData=[];sourceHeaders=[];topGroups={};_cachedOut=null;dataPage=0;prevPage=0;
+  _autoValuesSeen.clear();_huidentSeen.clear();
+  document.getElementById('dz-icon').textContent='📂';
+  document.getElementById('dz-title').textContent='Drop .xlsx or .csv here';
+  document.getElementById('dz-sub').textContent='or click to browse — columns matched automatically';
+  document.getElementById('ov-file-badge').textContent='';
+  document.getElementById('ov-row-info').textContent='';
+  document.getElementById('hdr-status').textContent='No data loaded';
+  renderOverviewStats();[2,3,4].forEach(n=>markStep(n,''));
+  showToast('Data cleared','info');
+}
+
+function parseCSV(text){
+  const lines=text.trim().split('\n').filter(l=>l.trim());
+  if(lines.length<2)return[];
+  const delim=lines[0].includes('\t')?'\t':',';
+  const rawH=lines[0].split(delim).map(h=>h.trim().replace(/^"|"$/g,''));
+  const cnt={},seen={};rawH.forEach(h=>{cnt[h]=(cnt[h]||0)+1;});
+  sourceHeaders=rawH.map(h=>{if(cnt[h]>1){const i=seen[h]||0;seen[h]=i+1;return h+'['+i+']';}return h;});
+  return lines.slice(1).map(line=>{const vals=splitCSVLine(line,delim);const row={};sourceHeaders.forEach((k,i)=>{row[k]=(vals[i]||'').trim();});return row;});
+}
+function splitCSVLine(line,delim){const r=[];let c='',q=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"')q=!q;else if(ch===delim&&!q){r.push(c.trim());c='';}else c+=ch;}r.push(c.trim());return r;}
+function sv(row,key){return String(row[key]||'').trim();}
+
+function groupByTop(rows){
+  const g={};
+  rows.forEach(row=>{
+    if(row._displayOnly)return;
+    const key=sv(row,'TOPHUIDENT')||sv(row,'HUIDENT')||'__UNK__';
+    if(!g[key])g[key]=[];g[key].push(row);
+  });
+  return g;
+}
+
+function isTopHURow(row){const hui=sv(row,'HUIDENT'),top=sv(row,'TOPHUIDENT'),pmat=sv(row,'PMAT');return!!(hui&&top&&hui===top&&pmat);}
+function getRowPTs(row){
+  const pts=[],hui=sv(row,'HUIDENT'),mat=sv(row,'MATNR'),pmat=sv(row,'PMAT'),ser=sv(row,'SERNR')||sv(row,'UII');
+  if(isTopHURow(row))pts.push(1);else if(hui&&pmat&&!mat)pts.push(2);
+  if(mat)pts.push(4);if(mat&&ser)pts.push(6);
+  return pts.length?pts:[4];
+}
+
+function buildISURow(postype,srcRow,overrides){
+  const out=new Array(ISU_COLS.length).fill('');
+  const ptIdx=UNIQUE_ISU_MAP['POSTYPE'];if(ptIdx!==undefined)out[ptIdx]=String(postype);
+  Object.entries(overrides).forEach(([k,v])=>{const idx=UNIQUE_ISU_MAP[k];if(idx!==undefined&&String(v)!=='')out[idx]=String(v);});
+  const allowed=PT_ALLOWED[postype]||new Set();
+  _srcHeaderMap.forEach(([sk,di])=>{
+    if(!allowed.has(di))return;const val=(srcRow[sk]||'').toString().trim();if(!val||out[di]!=='')return;out[di]=val;
+  });
+  if(ptIdx!==undefined)out[ptIdx]=String(postype);
+  return out;
+}
+
+function emitMaterialRows(srcRow,topKey,result,rc,lastPT2Row,groupDates){
+  rc.n++;
+  const pt4n=rc.n;
+  const out4=buildISURow(4,srcRow,{ROW:pt4n});
+  if(lastPT2Row){const m={HUIDENT:sv(lastPT2Row,'HUIDENT'),PARHUIDENT:sv(lastPT2Row,'PARHUIDENT'),TOPHUIDENT:sv(lastPT2Row,'TOPHUIDENT')};Object.entries(m).forEach(([k,v])=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined)out4[i]=v;});}
+  Object.entries(groupDates).forEach(([k,v])=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined&&v)out4[i]=v;});
+  const oI=UNIQUE_ISU_MAP['OWNER'],orI=UNIQUE_ISU_MAP['OWNER_ROLE'],eI=UNIQUE_ISU_MAP['ENTITELED'],erI=UNIQUE_ISU_MAP['ENTITLED_ROLE'];
+  if(oI!==undefined&&!out4[oI]&&eI!==undefined&&out4[eI])out4[oI]=out4[eI];
+  if(orI!==undefined&&!out4[orI]&&erI!==undefined&&out4[erI])out4[orI]=out4[erI];
+  ['SERNR','UII'].forEach(k=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined)out4[i]='';});
+  out4._pt=4;out4._grp=topKey;result.push(out4);
+  const sernrRaw=sv(srcRow,'SERNR'),uiiRaw=sv(srcRow,'UII');
+  const serials=sernrRaw?sernrRaw.split('|').map(s=>s.trim()):[];
+  const uiis=uiiRaw?uiiRaw.split('|').map(s=>s.trim()):[];
+  if(!serials.some(s=>s)&&!uiis.some(s=>s))return;
+  const quan=parseInt(sv(srcRow,'QUAN'),10);
+  const pt6n=(!isNaN(quan)&&quan>0)?quan:Math.max(serials.filter(Boolean).length,uiis.filter(Boolean).length,0);
+  const sbA=serials.length===1&&serials[0].toUpperCase()==='AUTO',ubA=uiis.length===1&&uiis[0].toUpperCase()==='AUTO';
+  for(let si=0;si<pt6n;si++){
+    rc.n++;
+    const snSrc=Object.assign({},srcRow,{SERNR:sbA?genAutoValue():resolveAutoValue(serials[si]||''),UII:ubA?genAutoValue():resolveAutoValue(uiis[si]||''),MATNR:'',BATCH:'',QUAN:'',UNIT:'',CAT:'',OWNER:'',OWNER_ROLE:'',ENTITELED:'',ENTITLED_ROLE:''});
+    const out6=buildISURow(6,snSrc,{ROW:rc.n,REFROW:pt4n});
+    ['HUIDENT','PARHUIDENT','TOPHUIDENT'].forEach(k=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined)out6[i]='';});
+    Object.entries(groupDates).forEach(([k,v])=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined&&v)out6[i]=v;});
+    out6._pt=6;out6._grp=topKey;result.push(out6);
+  }
+}
+
+function topoSortHUs(rows,topKey){
+  if(!rows.length)return rows;
+  const byP={};rows.forEach(r=>{const p=sv(r,'PARHUIDENT');if(!byP[p])byP[p]=[];byP[p].push(r);});
+  const res=[],q=[topKey],seen=new Set();
+  while(q.length){const p=q.shift();(byP[p]||[]).forEach(r=>{const h=sv(r,'HUIDENT');if(!seen.has(h)){seen.add(h);res.push(r);q.push(h);}});}
+  rows.forEach(r=>{if(!res.includes(r))res.push(r);});
+  return res;
+}
+
+function detectInnerGroups(rows){
+  if(!rows.length)return[];
+  const outerPMAT=sv(rows[0],'PMAT'),groups=[];let current=[],seenInGroup=new Set();
+  rows.forEach((row,i)=>{
+    const pmat=sv(row,'PMAT');
+    if(i===0){current.push(row);seenInGroup.add(pmat);return;}
+    const isOuterRestart=pmat===outerPMAT&&(current.length?sv(current[0],'PMAT'):''!==outerPMAT);
+    const isRepeat=seenInGroup.has(pmat);
+    if(isOuterRestart||isRepeat){if(current.length)groups.push(current);current=[row];seenInGroup=new Set();seenInGroup.add(pmat);}
+    else{current.push(row);seenInGroup.add(pmat);}
+  });
+  if(current.length)groups.push(current);
+  return groups;
+}
+
+function _buildGroup(topKey,rows,isSep,result,rc){
+  const pt1Rows=rows.filter(r=>isTopHURow(r));
+  const innerHURows=rows.filter(r=>!isTopHURow(r)&&!sv(r,'MATNR')&&sv(r,'PMAT'));
+  const matSrcs=rows.filter(r=>sv(r,'MATNR'));
+  const gDates={GR_DATE:'',GR_TIME:'',VFDAT:''};
+  rows.forEach(r=>{if(!gDates.GR_DATE&&sv(r,'GR_DATE'))gDates.GR_DATE=sv(r,'GR_DATE');if(!gDates.GR_TIME&&sv(r,'GR_TIME'))gDates.GR_TIME=sv(r,'GR_TIME');if(!gDates.VFDAT&&sv(r,'VFDAT'))gDates.VFDAT=sv(r,'VFDAT');});
+  const innerGroups=detectInnerGroups(innerHURows),hasSubGrps=innerGroups.length>0;
+  pt1Rows.forEach((srcRow,ri)=>{
+    rc.n++;const out1=buildISURow(1,srcRow,{ROW:rc.n});
+    ['MATNR','BATCH','QUAN','UNIT','CAT','OWNER','OWNER_ROLE','ENTITELED','ENTITLED_ROLE','COO','SERNR','UII','STOCK_DOCCAT','STOCK_DOCNO','STOCK_ITMNO','STOCK_USAGE'].forEach(k=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined)out1[i]='';});
+    Object.entries(gDates).forEach(([k,v])=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined&&v)out1[i]=v;});
+    out1._pt=1;out1._grp=topKey;out1._sep=(isSep&&ri===0);result.push(out1);
+  });
+  if(hasSubGrps){
+    innerGroups.forEach(sg=>{
+      const lastHU=sg[sg.length-1];
+      sg.forEach(srcRow=>{rc.n++;const out2=buildISURow(2,srcRow,{ROW:rc.n});Object.entries(gDates).forEach(([k,v])=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined&&v)out2[i]=v;});out2._pt=2;out2._grp=topKey;result.push(out2);});
+      matSrcs.forEach(srcRow=>emitMaterialRows(srcRow,topKey,result,rc,lastHU,gDates));
+    });
+  }else{
+    const sorted2=topoSortHUs(innerHURows,topKey);let lastPT2=null;
+    sorted2.forEach(srcRow=>{rc.n++;const out2=buildISURow(2,srcRow,{ROW:rc.n});Object.entries(gDates).forEach(([k,v])=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined&&v)out2[i]=v;});out2._pt=2;out2._grp=topKey;result.push(out2);lastPT2=srcRow;});
+    matSrcs.forEach(srcRow=>emitMaterialRows(srcRow,topKey,result,rc,lastPT2,gDates));
+  }
+}
+
+function buildOutputAsync(cb){
+  if(_cachedOut){cb();return;}
+  const gKeys=Object.keys(topGroups).sort((a,b)=>{const na=parseFloat(a),nb=parseFloat(b);return(!isNaN(na)&&!isNaN(nb))?na-nb:a.localeCompare(b);});
+  const result=[],rc={n:0};let gi=0;
+  function ng(){
+    if(gi>=gKeys.length){_cachedOut=result;cb();return;}
+    _buildGroup(gKeys[gi],topGroups[gKeys[gi]],gi>0,result,rc);gi++;
+    showProgress('Building ISU output… ('+result.length.toLocaleString()+')',Math.round(70+(gi/gKeys.length)*28));
+    setTimeout(ng,0);
+  }
+  setTimeout(ng,0);
+}
+
+function buildOutput(){
+  if(_cachedOut)return _cachedOut;
+  const result=[],rc={n:0};
+  Object.keys(topGroups).sort((a,b)=>{const na=parseFloat(a),nb=parseFloat(b);return(!isNaN(na)&&!isNaN(nb))?na-nb:a.localeCompare(b);}).forEach((k,i)=>_buildGroup(k,topGroups[k],i>0,result,rc));
+  _cachedOut=result;return result;
+}
+
+/* ── RENDER OVERVIEW ── */
+function renderOverviewStats(){
+  const out=_cachedOut||[];
+  const nG=Object.keys(topGroups).length,nS=sourceData.filter(r=>!r._synthetic||r._displayOnly).length,nO=out.length;
+  const cnt={1:0,2:0,4:0,6:0};out.forEach(r=>{cnt[r._pt]=(cnt[r._pt]||0)+1;});
+  setText('kv-grp',nG);setText('kv-src',nS);setText('kv-out',nO||'—');
+  setText('kv-pt1',cnt[1]);setText('kv-pt2',cnt[2]);setText('kv-pt4',cnt[4]);setText('kv-pt6',cnt[6]);
+  const pw=v=>nO?Math.round(v/nO*100)+'%':'0%';
+  setWidth('pg-pt1',pw(cnt[1]));setWidth('pg-pt2',pw(cnt[2]));setWidth('pg-pt4',pw(cnt[4]));setWidth('pg-pt6',pw(cnt[6]));
+  const s=nS?(nS+' rows → '+(nO?nO.toLocaleString()+' ISU output rows':'computing…')+' · '+nG+' HU groups'):'No data loaded';
+  setText('hdr-status',s);
+}
+
+/* ── RENDER DATA TAB ── */
+function renderData(){
+  const realData=sourceData.filter(r=>!r._synthetic||r._displayOnly);
+  const synth=sourceData.length-realData.length;
+  const info=document.getElementById('data-info');
+  const card=document.getElementById('data-card');
+  if(!realData.length){
+    info.textContent='Load a file to see source data';
+    card.innerHTML='<div style="padding:48px;text-align:center;color:var(--t3)"><div style="font-size:32px;opacity:.3;margin-bottom:10px">📊</div><div style="font-size:13px;font-weight:600;margin-bottom:6px">No source data loaded</div><div style="font-size:11px">Upload a file or <a href="#" onclick="loadPreloaded();return false" style="color:var(--blue)">load the sample data</a></div></div>';
+    return;
+  }
+  const synthBit=synth>0?` <span class="badge badge-ok">+${synth} auto-generated</span>`:'';
+  info.innerHTML=`${realData.length} source rows · ${Object.keys(topGroups).length} HU groups · ${sourceHeaders.length} columns${synthBit}`;
+
+  const GC={LGPLA:'#0d1b2e',GR_DATE:'#0d1b2e',PMAT:'#2a1e0a',EXTNO:'#2a1e0a',HUIDENT:'#2a1e0a',PARHUIDENT:'#2a1e0a',TOPHUIDENT:'#2a1e0a',MATNR:'#0d2a1a',BATCH:'#0d2a1a',QUAN:'#0d2a1a',UNIT:'#0d2a1a',CAT:'#0d2a1a',OWNER:'#0d2a1a',OWNER_ROLE:'#0d2a1a',ENTITELED:'#0d2a1a',ENTITLED_ROLE:'#0d2a1a',SERNR:'#2a0d0d',UII:'#2a0d0d'};
+  const GF={'#0d1b2e':'rgba(88,166,255,.7)','#2a1e0a':'rgba(210,153,34,.7)','#0d2a1a':'rgba(63,185,80,.7)','#2a0d0d':'rgba(248,81,73,.7)'};
+  const GN={'#0d1b2e':'Core','#2a1e0a':'HU Fields','#0d2a1a':'Material','#2a0d0d':'Serial/UII'};
+
+  // Build group spans
+  const spans=[];let lastBg='',spanN=0;
+  sourceHeaders.forEach((h,i)=>{const base=h.replace(/\[\d+\]$/,'');const bg=GC[base]||'#1e2430';
+    if(i===0){lastBg=bg;spanN=1;}else if(bg===lastBg)spanN++;else{spans.push({bg:lastBg,n:spanN,nm:GN[lastBg]||'Other'});lastBg=bg;spanN=1;}});
+  spans.push({bg:lastBg,n:spanN,nm:GN[lastBg]||'Other'});
+
+  const totalPages=Math.ceil(realData.length/PAGE);
+  if(dataPage>=totalPages)dataPage=0;
+  const start=dataPage*PAGE,pageRows=realData.slice(start,start+PAGE);
+
+  const grpHdr='<tr><td style="background:var(--bg3);border:1px solid var(--border);padding:4px 8px"></td>'+spans.map(s=>`<th colspan="${s.n}" style="background:${s.bg};color:${GF[s.bg]||'var(--t3)'};text-align:center">${s.nm}</th>`).join('')+'</tr>';
+  const colHdr='<tr><td style="background:var(--bg3);color:var(--t3);font-size:9px;padding:4px 8px;border:1px solid var(--border);text-align:center">#</td>'+sourceHeaders.map(h=>{const base=h.replace(/\[\d+\]$/,'');const bg=GC[base]||'#1e2430';const fc=GF[bg]||'var(--t3)';return`<th style="background:${bg};color:${fc}">${h}</th>`;}).join('')+'</tr>';
+
+  const trs=pageRows.map((row,ri)=>{
+    const pts=getRowPTs(row);
+    const badges=pts.map(p=>`<span class="pt-chip ${PT[p]?.cls||''}" style="font-size:9px;padding:1px 5px">${PT[p]?.short||'PT'+p}</span>`).join(' ');
+    const cells=sourceHeaders.map(h=>{const base=h.replace(/\[\d+\]$/,'');const bg=GC[base]||'#1e2430';const fc=GF[bg]||'var(--t2)';const val=row[h]||'';return`<td style="background:${bg}40;color:${fc}">${val}</td>`;}).join('');
+    return`<tr><td style="padding:3px 8px;background:var(--bg2);border-bottom:1px solid var(--border);white-space:nowrap;vertical-align:middle">${badges}</td>${cells}</tr>`;
+  }).join('');
+
+  const pag=totalPages>1?`<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--bg2);border-top:1px solid var(--border)"><button class="btn btn-sm" onclick="dataPage=Math.max(0,dataPage-1);renderData()" ${dataPage===0?'disabled style="opacity:.4"':''}>← Prev</button><span style="font-size:11px;color:var(--t2)">Page ${dataPage+1} / ${totalPages} · rows ${start+1}–${Math.min(start+PAGE,realData.length)}</span><button class="btn btn-sm" onclick="dataPage=Math.min(${totalPages-1},dataPage+1);renderData()" ${dataPage>=totalPages-1?'disabled style="opacity:.4"':''}>Next →</button></div>`:'';
+
+  card.innerHTML=`<div class="tbl-wrap"><table class="data-tbl"><thead>${grpHdr}${colHdr}</thead><tbody>${trs}</tbody></table></div>${pag}`;
+}
+
+/* ── RENDER PREVIEW TAB ── */
+function renderPreview(){
+  const out=buildOutput();
+  const infoEl=document.getElementById('prev-info');
+  const cardEl=document.getElementById('prev-card');
+  const legendEl=document.getElementById('prev-legend');
+  const pagEl=document.getElementById('prev-pagination');
+
+  if(!out.length){
+    infoEl.textContent='No output generated';
+    legendEl.innerHTML='';
+    cardEl.innerHTML='<div style="padding:48px;text-align:center;color:var(--t3)"><div style="font-size:32px;opacity:.3;margin-bottom:10px">👁</div><div style="font-size:13px;font-weight:600;margin-bottom:6px">No output to preview</div><div style="font-size:11px">Upload a file or <a href="#" onclick="loadPreloaded();return false" style="color:var(--blue)">load sample data</a></div></div>';
+    pagEl.style.display='none';
+    return;
+  }
+
+  infoEl.textContent=out.length.toLocaleString()+' output rows · '+Object.keys(topGroups).length+' HU groups · '+ISU_COLS.length+' ISU columns';
+
+  // Legend
+  const ptCnt={};out.forEach(r=>{ptCnt[r._pt]=(ptCnt[r._pt]||0)+1;});
+  legendEl.innerHTML=Object.entries(ptCnt).map(([p,c])=>`<div style="display:flex;align-items:center;gap:6px;font-size:11px"><span class="pt-chip ${PT[p]?.cls||''}" style="font-size:9px">${PT[p]?.short||'PT'+p}</span><span style="color:var(--t3)">${PT[p]?.label||''}</span><strong style="font-family:var(--mono)">${c}</strong></div>`).join('');
+
+  // Column group headers
+  const GRP={POSTYPE:'Position',MATNR:'Material',OWNER:'Material',OWNER_ROLE:'Material',BATCH:'Material',CAT:'Material',STOCK_DOCCAT:'Material',STOCK_DOCNO:'Material',STOCK_ITMNO:'Material',STOCK_USAGE:'Material',ENTITELED:'Material',ENTITLED_ROLE:'Material',COO:'Material',QUAN:'Material',UNIT:'Material',HUTYP:'HU',LGPLA:'HU',GR_DATE:'HU',GR_TIME:'HU',VFDAT:'HU',PMAT:'HU',EXTNO:'HU',HUIDENT:'HU',PARHUIDENT:'HU',TOPHUIDENT:'HU',ROW:'Position',REFROW:'Position',G_WEIGHT:'Weight',N_WEIGHT:'Weight',UNIT_GW:'Weight',T_WEIGHT:'Weight',UNIT_TW:'Weight',G_VOLUME:'Volume',N_VOLUME:'Volume',UNIT_GV:'Volume',T_VOLUME:'Volume',UNIT_TV:'Volume',G_CAPA:'Capacity',N_CAPA:'Capacity',T_CAPA:'Capacity',LENGTH:'Dims',WIDTH:'Dims',HEIGHT:'Dims',UNIT_LWH:'Dims',MAX_WEIGHT:'Max',TOLW:'Max',TARE_VAR:'Max',MAX_VOLUME:'Max',TOLV:'Max',CLOSED_PACKAGE:'Max',MAX_CAPA:'Max',MAX_LENGTH:'Max',MAX_WIDTH:'Max',MAX_HEIGHT:'Max',UNIT_MAX_LWH:'Max',SERNR:'Serial',CWQUAN:'Serial',CWUNIT:'Serial',CWEXACT:'Serial',LOGPOS:'Serial',UII:'Serial',AMOUNT_LC:'Other',DUMMY_ISU:'Other',ZEUGN:'Other'};
+  const GBGS={Position:'rgba(88,166,255,.25)',Material:'rgba(63,185,80,.2)',HU:'rgba(210,153,34,.2)',Weight:'rgba(63,185,80,.12)',Volume:'rgba(57,208,216,.15)',Capacity:'rgba(188,140,255,.15)',Dims:'rgba(188,140,255,.12)',Max:'rgba(248,81,73,.15)',Serial:'rgba(248,81,73,.2)',Other:'rgba(255,255,255,.05)'};
+  const GFCS={Position:'rgba(88,166,255,.9)',Material:'rgba(63,185,80,.9)',HU:'rgba(210,153,34,.9)',Weight:'rgba(63,185,80,.7)',Volume:'rgba(57,208,216,.7)',Capacity:'rgba(188,140,255,.7)',Dims:'rgba(188,140,255,.7)',Max:'rgba(248,81,73,.7)',Serial:'rgba(248,81,73,.9)',Other:'var(--t3)'};
+  const COLTINT={Position:'rgba(88,166,255,.1)',Material:'rgba(63,185,80,.08)',HU:'rgba(210,153,34,.08)',Weight:'rgba(63,185,80,.05)',Volume:'rgba(57,208,216,.06)',Capacity:'rgba(188,140,255,.06)',Dims:'rgba(188,140,255,.06)',Max:'rgba(248,81,73,.06)',Serial:'rgba(248,81,73,.08)',Other:'rgba(255,255,255,.02)'};
+  const spans2=[];let lg2='',sn2=0;
+  ISU_COLS.forEach(c=>{const g=GRP[c]||'Other';if(g===lg2)sn2++;else{if(lg2)spans2.push({g:lg2,n:sn2});lg2=g;sn2=1;}});
+  if(lg2)spans2.push({g:lg2,n:sn2});
+  const grpRow2=spans2.map(({g,n})=>`<th colspan="${n}" style="background:${GBGS[g]||''};color:${GFCS[g]||''}">${g}</th>`).join('');
+  const colRow2=ISU_COLS.map(c=>{const g=GRP[c]||'Other';return`<th style="background:${COLTINT[g]||''};color:${GFCS[g]||'var(--t2)'}">${c}</th>`;}).join('');
+
+  const totalPages2=Math.ceil(out.length/PREV_PAGE);
+  if(prevPage>=totalPages2)prevPage=0;
+  const start2=prevPage*PREV_PAGE,slice=out.slice(start2,start2+PREV_PAGE);
+
+  let lastGrp2='';
+  if(start2>0)lastGrp2=out[start2-1]._grp||'';
+  const trs2=slice.map((row,i)=>{
+    const globalI=start2+i;
+    const isSep=row._grp!==lastGrp2&&globalI>0;
+    lastGrp2=row._grp;
+    const cells=ISU_COLS.map((c,ci)=>{
+      const val=row[ci]!==undefined?row[ci]:'';
+      if(ci===0)return`<td style="text-align:center;padding:2px 6px"><span class="pt-chip ${PT[Number(val)]?.cls||''}" style="font-size:9px;padding:1px 5px">PT${val}</span></td>`;
+      const bold=(c==='ROW'||c==='REFROW'||c==='HUIDENT')&&val;
+      return`<td style="${bold?'font-weight:700;color:var(--t1)':''}">${val||''}</td>`;
+    }).join('');
+    return`<tr class="pt-row-${row._pt}${isSep?' grp-sep':''}">${cells}</tr>`;
+  }).join('');
+
+  cardEl.innerHTML=`<div class="tbl-wrap"><table class="prev-tbl"><thead><tr>${grpRow2}</tr><tr>${colRow2}</tr></thead><tbody>${trs2}</tbody></table></div>`;
+
+  if(totalPages2>1){
+    pagEl.style.display='flex';
+    pagEl.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:var(--bg1);border:1px solid var(--border);border-radius:var(--rsm)';
+    pagEl.innerHTML=`<button class="btn btn-sm" onclick="prevPage=Math.max(0,prevPage-1);renderPreview()" ${prevPage===0?'disabled style="opacity:.4"':''}>← Prev</button><span style="font-size:11px;color:var(--t2)">Rows ${(start2+1).toLocaleString()}–${Math.min(start2+PREV_PAGE,out.length).toLocaleString()} of ${out.length.toLocaleString()} · Page ${prevPage+1}/${totalPages2}</span><button class="btn btn-sm" onclick="prevPage=Math.min(${totalPages2-1},prevPage+1);renderPreview()" ${prevPage>=totalPages2-1?'disabled style="opacity:.4"':''}>Next →</button>`;
+  }else{pagEl.style.display='none';}
+}
+
+/* ── RENDER EXPORT TAB ── */
+function renderExport(){
+  const tab=document.getElementById('tab-export');
+  const out=buildOutput();
+  const ptCnt={};out.forEach(r=>{ptCnt[r._pt]=(ptCnt[r._pt]||0)+1;});
+
+  const checks=[
+    {ok:Object.keys(topGroups).length>0,label:'HU groups detected',detail:Object.keys(topGroups).length+' groups'},
+    {ok:out.length>0,label:'Output rows generated',detail:out.length+' rows'},
+    {ok:(ptCnt[1]||0)>0,label:'PT1 Highest-Level HU rows present',detail:(ptCnt[1]||0)+' PT1 rows'},
+    {ok:(ptCnt[4]||0)>0,label:'PT4 Material rows present',detail:(ptCnt[4]||0)+' material rows'},
+    {ok:out.every(r=>r[0]>0),label:'All rows have valid POSTYPE',detail:'PT values 1–6 verified'},
+    {ok:out.every((r,i)=>r[UNIQUE_ISU_MAP['ROW']]===String(i+1)),label:'ROW numbers sequential',detail:'1 to '+out.length},
+  ];
+  const allOk=checks.every(c=>c.ok);
+
+  const breakdown=[1,2,3,4,5,6].filter(p=>ptCnt[p]>0).map(p=>`
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--border)">
+      <span class="pt-chip ${PT[p]?.cls||''}">${PT[p]?.short||'PT'+p}</span>
+      <span style="font-size:12px;color:var(--t2)">${PT[p]?.label||''}</span>
+      <span style="margin-left:auto;font-family:var(--mono);font-weight:700">${ptCnt[p]}</span>
+    </div>`).join('');
+
+  tab.innerHTML=`
+    <div class="grid-2" style="align-items:start">
+      <div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Pre-Export Checklist</span>
+            <span class="badge ${allOk?'badge-ok':'badge-err'}">${allOk?'✓ Ready to export':'Issues found'}</span>
+          </div>
+          ${checks.map(c=>`<div class="pf-row"><div class="pf-dot ${c.ok?'pf-ok':'pf-fail'}">${c.ok?'✓':'!'}</div><span style="color:var(--t1)">${c.label}</span><span style="margin-left:auto;font-size:11px;color:var(--t3)">${c.detail}</span></div>`).join('')}
+        </div>
+
+        <div class="card">
+          <div class="card-header"><span class="card-title">Output Breakdown</span></div>
+          ${breakdown}
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-top:2px solid rgba(88,166,255,.2)">
+            <span style="font-size:12px;font-weight:700;color:var(--t1)">Total Output Rows</span>
+            <span style="font-family:var(--mono);font-size:20px;font-weight:700;color:var(--green)">${out.length}</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><span class="card-title">All 64 ISU Template Columns</span></div>
+          <div class="card-body"><div style="display:flex;flex-wrap:wrap;gap:4px">${ISU_COLS.map(c=>`<code style="font-size:9px">${c}</code>`).join('')}</div></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Download Files</span></div>
+          <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+            <div class="export-box green" onclick="doExport()">
+              <div style="font-size:32px;margin-bottom:8px">📥</div>
+              <div style="font-size:14px;font-weight:700;color:var(--green);margin-bottom:4px">ISU Initial Stock CSV</div>
+              <div style="font-size:11px;color:var(--t3);line-height:1.6;margin-bottom:12px">Full 64-column ISU Template 1.16 format<br>SAP-ready for /SCWM/ISLST upload</div>
+              <button class="btn btn-success btn-sm" style="pointer-events:none">⬇ Download ISU_INITIAL_STOCK.csv</button>
+            </div>
+            <div class="export-box blue" onclick="doExportSource()">
+              <div style="font-size:32px;margin-bottom:8px">📤</div>
+              <div style="font-size:14px;font-weight:700;color:var(--blue);margin-bottom:4px">Source Data CSV</div>
+              <div style="font-size:11px;color:var(--t3);line-height:1.6;margin-bottom:12px">Re-export your source input for sharing or archiving</div>
+              <button class="btn btn-primary btn-sm" style="pointer-events:none">⬇ Download source_data.csv</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><span class="card-title">SAP Upload Instructions</span></div>
+          <div class="card-body">
+            <div style="display:flex;flex-direction:column;gap:10px">
+              ${[
+                ['1','Open <code>/SCWM/ISLST</code> in SAP EWM','var(--blue-d)'],
+                ['2','Select the downloaded CSV as input','var(--blue-d)'],
+                ['3','Verify POSTYPE structure matches your config','var(--blue-d)'],
+                ['4','Run in <strong style="color:var(--amber)">Simulation</strong> mode first to validate','var(--blue-d)'],
+                ['5','Post initial stock once simulation passes ✓','var(--green-d)'],
+              ].map(([n,t,c])=>`<div style="display:flex;align-items:flex-start;gap:10px"><span style="background:${c};color:#fff;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;margin-top:1px">${n}</span><span style="font-size:12px;color:var(--t2);line-height:1.6">${t}</span></div>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ── EXPORT ── */
+function doExport(){
+  const out=_cachedOut||buildOutput();
+  if(!out.length){showToast('No data — load source file first','warn');return;}
+  const CHUNK=500,enc=new TextEncoder(),parts=[enc.encode(ISU_COLS.join(',')+'\n')];
+  showProgress('Preparing CSV…',5);
+  let ri=0;
+  function chunk(){
+    const end=Math.min(ri+CHUNK,out.length),lines=[];
+    for(;ri<end;ri++){const r=out[ri];lines.push(ISU_COLS.map((c,i)=>{const v=String(r[i]||'');return(v.indexOf(',')!==-1||v.indexOf('"')!==-1)?'"'+v.replace(/"/g,'""')+'"':v;}).join(','));}
+    parts.push(enc.encode(lines.join('\n')+'\n'));
+    if(ri<out.length){showProgress('Writing… ('+ri.toLocaleString()+'/'+out.length.toLocaleString()+')',Math.round(5+(ri/out.length)*88));setTimeout(chunk,0);return;}
+    showProgress('Saving file…',97);
+    setTimeout(()=>{
+      const blob=new Blob(parts,{type:'text/csv;charset=utf-8;'});
+      const ds=new Date().toISOString().slice(0,10).replace(/-/g,'');
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');a.href=url;a.download=`ISU_INITIAL_STOCK_${ds}.csv`;
+      document.body.appendChild(a);a.click();document.body.removeChild(a);
+      setTimeout(()=>URL.revokeObjectURL(url),10000);
+      hideProgress();showToast('✓ Downloaded '+out.length.toLocaleString()+' rows · 64 columns','ok');
+    },0);
+  }
+  setTimeout(chunk,0);
+}
+
+function doExportSource(){
+  if(!sourceData.length){showToast('No source data','warn');return;}
+  const hdr=sourceHeaders.join(',');
+  const body=sourceData.map(r=>sourceHeaders.map(k=>{const v=String(r[k]||'');return v.includes(',')?'"'+v+'"':v;}).join(',')).join('\n');
+  dl('source_data.csv',hdr+'\n'+body,'text/csv');
+  showToast('✓ Source data downloaded','ok');
+}
+
+function dl(name,content,mime){const url=URL.createObjectURL(new Blob([content],{type:mime}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(()=>URL.revokeObjectURL(url),5000);}
+
+/* ── TEMPLATES ── */
+function downloadTemplate(type){
+  const hdr='LGPLA,PMAT,EXTNO,HUIDENT,PMAT2,HUIDENT2,PMAT3,HUIDENT3,PMAT4,HUIDENT4,NO_OF_CASES,NO_OF_PALLETS,PARHUIDENT,TOPHUIDENT,MATNR,BATCH,QUAN,UNIT,CAT,GR_DATE,GR_TIME,VFDAT,SERNR,UII,OWNER,OWNER_ROLE,ENTITELED,ENTITLED_ROLE,HUTYP,G_WEIGHT,N_WEIGHT,UNIT_GW,T_WEIGHT,UNIT_TW,G_VOLUME,N_VOLUME,UNIT_GV,LENGTH,WIDTH,HEIGHT,UNIT_LWH,STOCK_DOCCAT,STOCK_DOCNO,STOCK_ITMNO,STOCK_USAGE,COO';
+  let rows='';
+  if(type==='flat')rows='01-001-A,ZPALLET,X,PAL0001,,,MAT001,BATCH01,10,EA,F2,20260101,080000,20280101,SN001|SN002,,OWNER1,BP,OWNER1,BP,I3,5,4.5,KG,0.5,KG,,,,,,,,,,,,,IE';
+  else if(type==='nested')rows='01-001-A,ZPALLET,X,PAL0001,,,,,,,,,20260101,,,,,,,,,5,4.5,KG,0.5,KG,,,,,,,,,,,,,\n01-001-A,RCASE,X,CASE001,,,,,,,,,20260101,,,,,,,,,2,1.8,KG,0.2,KG,,,,,,,,,,,,,\n01-001-A,RCASE,X,CASE001,,,MAT001,BATCH01,5,EA,F2,20260101,080000,20280101,SN001|SN002,,OWNER1,BP,OWNER1,BP,,1,0.9,KG,0.1,KG,,,,,,,,,,,,,IE';
+  else rows='01-001-A,ZPALLET,X,PAL0001,,,,,,,,,20260101,,,,,,,,,10,9,KG,1,KG,,,,,,,,,,,,,\n01-001-A,RCASE,X,CASE001,,,,,,,,,20260101,,,,,,,,,3,2.7,KG,0.3,KG,,,,,,,,,,,,,\n01-001-A,RCARTON,X,CARTON001,,,,,,,,,20260101,,,,,,,,,1,0.9,KG,0.1,KG,,,,,,,,,,,,,\n01-001-A,RBOX,X,BOX001,,,MAT001,BATCH01,5,EA,F2,20260101,080000,20280101,SN001|SN002|SN003,,OWNER1,BP,OWNER1,BP,,0.5,0.4,KG,0.1,KG,,,,,,,,,,,,,IE';
+  const label=type==='flat'?'Flat':type==='nested'?'Nested':'Deep';
+  dl(`ISU_Source_Template_${label}.csv`,hdr+'\n'+rows,'text/csv');
+  showToast('✓ '+label+' template downloaded','ok');
+}
+
+/* ── TAB SWITCHING ── */
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  const tab=document.getElementById('tab-'+name);if(tab)tab.classList.add('active');
+  const idx={overview:1,data:2,preview:3,export:4};const n=idx[name]||1;
+  for(let i=1;i<=4;i++){
+    const si=document.getElementById('si-'+i);if(!si)continue;
+    if(i===n&&!si.classList.contains('done')){si.classList.remove('done');si.classList.add('active');}
+    else if(i!==n)si.classList.remove('active');
+  }
+  if(name==='overview'){renderOverviewStats();}
+  if(name==='data')renderData();
+  if(name==='preview')renderPreview();
+  if(name==='export')renderExport();
+}
+
+function markStep(n,cls){
+  const si=document.getElementById('si-'+n),sc=document.getElementById('sc-'+(n-1));
+  if(!si)return;si.className='step-item'+(cls?' '+cls:'');
+  if(sc)sc.className='step-conn'+(cls==='done'?' done':'');
+}
+
+/* ── DRAG DROP ── */
+function dzOver(e,id){e.preventDefault();document.getElementById(id)?.classList.add('over');}
+function dzLeave(id){document.getElementById(id)?.classList.remove('over');}
+function dzDrop(e,id){e.preventDefault();dzLeave(id);const f=e.dataTransfer?.files[0];if(f)handleFile(f);}
+
+/* ── PROGRESS ── */
+function showProgress(label,pct){
+  const el=document.getElementById('progress');if(el)el.style.display='flex';
+  setText('progress-label',label);setWidth('progress-bar',pct+'%');setText('progress-pct',pct+'%');
+}
+function hideProgress(){const el=document.getElementById('progress');if(el)el.style.display='none';}
+
+/* ── TOAST ── */
+function showToast(msg,type='ok'){
+  const ic={ok:'✓',err:'✗',info:'ℹ',warn:'⚠'};
+  const t=document.createElement('div');
+  t.className=`toast t-${type}`;
+  t.innerHTML=`<div class="toast-icon">${ic[type]||'✓'}</div><div style="flex:1;font-size:12px;color:var(--t1)">${msg}</div>`;
+  document.getElementById('toasts').appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';t.style.transition='opacity .3s';setTimeout(()=>t.remove(),300);},3200);
+}
+
+/* ── HELPERS ── */
+function setText(id,v){const e=document.getElementById(id);if(e)e.textContent=v;}
+function setWidth(id,v){const e=document.getElementById(id);if(e)e.style.width=v;}
+
+/* ── KEYBOARD ── */
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey){
+    if(e.key==='e'){e.preventDefault();doExport();}
+    if(e.key==='1')switchTab('overview');
+    if(e.key==='2')switchTab('data');
+    if(e.key==='3')switchTab('preview');
+    if(e.key==='4')switchTab('export');
+  }
+});
+
+/* ── INIT ── */
+document.addEventListener('DOMContentLoaded',()=>{
+  renderOverviewStats();
+  setTimeout(()=>{if(!sourceData.length)loadPreloaded();},200);
+});
+</script>
+</body>
+</html>
